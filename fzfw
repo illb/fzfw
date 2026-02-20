@@ -1,10 +1,11 @@
 #!/bin/bash
 
 # fzfw - Reusable directory and file selector (fzf wrapper)
-# Usage: fzfw [-d max_depth] [-f] [-v] [search_path]
+# Usage: fzfw [-d max_depth] [-f] [-v] [-e exclude_pattern] [search_path]
 # -d: Max depth for search (default: 4)
 # -f: Include files in selection (default: directories only)
 # -v: Verbose mode (show informational messages)
+# -e: Exclude pattern (space-separated patterns supported, can be used multiple times, supports glob patterns and paths like "asdp/repos")
 # If no search_path is provided, uses current directory as default
 # Default max_depth is 4
 
@@ -30,7 +31,7 @@ SEARCH_PATH=""
 INCLUDE_FILES=false
 VERBOSE=false
 
-while getopts "d:fv" opt; do
+while getopts "d:fve:" opt; do
     case $opt in
         d)
             MAX_DEPTH="$OPTARG"
@@ -40,6 +41,13 @@ while getopts "d:fv" opt; do
             ;;
         v)
             VERBOSE=true
+            ;;
+        e)
+            # Split by space and add each pattern
+            IFS=' ' read -ra patterns <<< "$OPTARG"
+            for pattern in "${patterns[@]}"; do
+                EXCLUDE_DIRS+=("$pattern")
+            done
             ;;
         \?)
             echo "Invalid option: -$OPTARG" >&2
@@ -82,9 +90,15 @@ select_initial_directory() {
     local abs_search_path
     abs_search_path=$(cd "$search_path" && pwd)
     
+    # Build exclude arguments for fd
+    local fd_exclude_args=()
+    for dir in "${EXCLUDE_DIRS[@]}"; do
+        fd_exclude_args+=(--exclude "$dir")
+    done
+    
     # Simple directory search
     local selected_path=""
-    selected_path=$(cd "$search_path" && fd -t d -d "$max_depth" | fzf --prompt "Select Initial Directory > ")
+    selected_path=$(cd "$search_path" && fd --no-ignore-vcs -t d -d "$max_depth" "${fd_exclude_args[@]}" | fzf --prompt "Select Initial Directory > ")
     
     # Convert relative path to absolute path
     to_absolute_path "$selected_path" "$abs_search_path"
