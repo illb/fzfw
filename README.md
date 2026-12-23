@@ -43,6 +43,16 @@ fzfw [OPTIONS] [search_path]
 - `-d max_depth` - Set maximum search depth (default: 4)
 - `-f` - Include files in selection (default: directories only)
 - `-v` - Verbose mode (show informational messages)
+- `-e pattern` - Exclude pattern (space-separated, repeatable)
+
+### Configuration (optional)
+
+- `FZFW_MAX_DEPTH` - default depth when `-d` is not given
+- `FZFW_EXCLUDES` - extra exclude patterns, space-separated
+- `~/.config/fzfw/excludes` (or `FZFW_EXCLUDES_FILE`) - one pattern per line, `#` comments
+- `FZFW_PRINT_CONFIG=1 fzfw` - print the resolved depth and excludes, then exit
+
+Tests: `tests/test-config.sh`.
 
 ### Examples
 

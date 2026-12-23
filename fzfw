@@ -7,23 +7,27 @@
 # -v: Verbose mode (show informational messages)
 # -e: Exclude pattern (space-separated patterns supported, can be used multiple times, supports glob patterns and paths like "asdp/repos")
 # If no search_path is provided, uses current directory as default
-# Default max_depth is 4
+# Default max_depth is 4 (FZFW_MAX_DEPTH overrides)
+# Extra excludes: FZFW_EXCLUDES (space-separated) and the optional file
+#   ${FZFW_EXCLUDES_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/fzfw/excludes} (one pattern per line, # comments)
+# FZFW_PRINT_CONFIG=1 prints the resolved depth and excludes, then exits.
 
 # --- Configuration ---
 EXCLUDE_DIRS=(".git" "node_modules" "__pycache__" ".venv" "bin" "build" "target" "dist" "out" ".gradle" ".idea" ".vscode" "coverage" ".nyc_output" "logs" "tmp" "temp" ".DS_Store" "*.egg-info" ".pytest_cache" ".kotlin")
-DEFAULT_MAX_DEPTH=4
+DEFAULT_MAX_DEPTH="${FZFW_MAX_DEPTH:-4}"
+EXCLUDES_FILE="${FZFW_EXCLUDES_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/fzfw/excludes}"
+if [ -f "$EXCLUDES_FILE" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%%#*}"
+        line="$(printf '%s' "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        [ -n "$line" ] && EXCLUDE_DIRS+=("$line")
+    done < "$EXCLUDES_FILE"
+fi
+if [ -n "${FZFW_EXCLUDES:-}" ]; then
+    IFS=' ' read -ra env_patterns <<< "$FZFW_EXCLUDES"
+    EXCLUDE_DIRS+=("${env_patterns[@]}")
+fi
 # --- End of Configuration ---
-
-# Check required commands
-if ! command -v fd >/dev/null 2>&1; then
-    echo "Error: fd command is required but not found. Please install fd." >&2
-    exit 1
-fi
-
-if ! command -v fzf >/dev/null 2>&1; then
-    echo "Error: fzf command is required but not found. Please install fzf." >&2
-    exit 1
-fi
 
 # Parse arguments
 MAX_DEPTH="$DEFAULT_MAX_DEPTH"
@@ -58,6 +62,23 @@ done
 
 shift $((OPTIND-1))
 SEARCH_PATH="$1"
+
+if [ "${FZFW_PRINT_CONFIG:-}" = 1 ]; then
+    echo "max_depth=$MAX_DEPTH"
+    printf 'exclude=%s\n' "${EXCLUDE_DIRS[@]}"
+    exit 0
+fi
+
+# Check required commands
+if ! command -v fd >/dev/null 2>&1; then
+    echo "Error: fd command is required but not found. Please install fd." >&2
+    exit 1
+fi
+
+if ! command -v fzf >/dev/null 2>&1; then
+    echo "Error: fzf command is required but not found. Please install fzf." >&2
+    exit 1
+fi
 
 # Function to convert relative path to absolute path
 to_absolute_path() {
